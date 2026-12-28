@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工位求生：今日不宜上班</title>
+<style>
+:root{
+  --bg:#f3ead9; --panel:#fffaf0; --ink:#4a3f35; --ink2:#8a7d6d;
+  --accent:#e07a5f; --green:#81b29a; --yellow:#f2cc8f; --red:#d64545;
+  --blue:#7fa8c9; --shadow:0 4px 16px rgba(74,63,53,.15);
+}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+/* ===== 顶栏 ===== */
+#topbar{height:52px;background:var(--panel);box-shadow:var(--shadow);display:flex;align-items:center;padding:0 16px;gap:14px;z-index:20;flex-shrink:0}
+#topbar .logo{font-weight:800;font-size:17px;color:var(--accent)}
+#daychip{background:var(--accent);color:#fff;border-radius:16px;padding:4px 14px;font-size:13px;font-weight:700}
+#phasechip{background:var(--yellow);color:var(--ink);border-radius:16px;padding:4px 14px;font-size:13px;font-weight:700}
+#apwrap{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700}
+.apdot{width:16px;height:16px;border-radius:50%;background:var(--green);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.apdot.used{background:#ddd}
+#cluebtn{margin-left:auto;background:var(--blue);color:#fff;border:none;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer}
+#musicbtn,#sfxbtn{background:#fff;border:2px solid var(--green);color:var(--ink);border-radius:12px;padding:5px 9px;font-size:15px;cursor:pointer;margin-left:8px;line-height:1}
+.sndbtn.off{opacity:.35;border-color:#ccc}
+/* ===== 主体 ===== */
+#main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;overflow:hidden;background:#2a2520}
+#sceneimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .8s}
+#tint{position:absolute;inset:0;pointer-events:none;transition:background .8s}
+.hotspot{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:5}
+.hotspot .ring{width:44px;height:44px;border-radius:50%;background:rgba(255,250,240,.9);border:3px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 0 0 rgba(224,122,95,.5);animation:pulse 1.8s infinite}
+.hotspot.done .ring{border-color:var(--green);animation:none;opacity:.55}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(224,122,95,.45)}70%{box-shadow:0 0 0 14px rgba(224,122,95,0)}100%{box-shadow:0 0 0 0 rgba(224,122,95,0)}}
+.hotspot .tag{position:absolute;top:50px;left:50%;transform:translateX(-50%);background:rgba(74,63,53,.92);color:#fff;font-size:12px;padding:4px 10px;border-radius:8px;white-space:nowrap;opacity:0;transition:.2s;pointer-events:none}
+.hotspot:hover .tag{opacity:1}
+#scene2btn{position:absolute;left:16px;top:16px;z-index:10;background:rgba(255,250,240,.95);border:none;border-radius:10px;padding:8px 16px;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink);box-shadow:var(--shadow);display:none}
+/* ===== 右侧群聊面板 ===== */
+#chatpanel{position:absolute;display:flex;flex-direction:column;background:rgba(255,250,240,.95);border-radius:18px;box-shadow:0 6px 24px rgba(74,63,53,.22);z-index:8;overflow:hidden}
+#chatpanel .hd{padding:8px 12px;border-bottom:1px solid #eee2cf;display:flex;align-items:center;gap:8px}
+#chatpanel .hd b{font-size:12.5px}
+.reddot{width:9px;height:9px;border-radius:50%;background:var(--red);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+#chatlog{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:94%;background:#f1e9d7;border-radius:12px;padding:7px 10px;font-size:11.5px;line-height:1.5;animation:slidein .3s}
+#chatToggle{position:absolute;right:14px;top:62px;z-index:9;display:none;background:rgba(255,250,240,.95);border:none;border-radius:50%;width:44px;height:44px;font-size:19px;cursor:pointer;box-shadow:var(--shadow)}
+@keyframes slidein{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+.msg .who{font-weight:800;font-size:12px;margin-bottom:2px}
+.msg.boss .who{color:var(--red)} .msg.b{color:#b06a3b} .msg.a .who{color:var(--green)} .msg.c .who{color:var(--blue)} .msg.sys .who{color:var(--ink2)}
+.msg.sys{background:#efe6f0}
+/* ===== 底部状态栏 ===== */
+#statusbar{height:96px;background:var(--panel);box-shadow:0 -4px 16px rgba(74,63,53,.12);display:flex;align-items:center;padding:0 18px;gap:14px;z-index:20;flex-shrink:0}
+.stat{flex:1;min-width:0}
+.stat .lbl{font-size:11px;color:var(--ink2);font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between}
+.bar{height:12px;background:#e8dec9;border-radius:8px;overflow:hidden;position:relative}
+.bar .fill{height:100%;border-radius:8px;transition:width .5s,background .5s}
+.mood .fill{background:var(--yellow)} .energy .fill{background:var(--green)}
+.kpi .fill{background:var(--blue)} .trust .fill{background:var(--accent)}
+.susp .fill{background:var(--red)} .blame .fill{background:#9b6bb3}
+.money{font-size:13px;font-weight:800;color:var(--green);white-space:nowrap}
+.mini{font-size:11.5px;color:var(--ink2);line-height:1.5;max-width:170px}
+.mini b{color:var(--ink)}
+/* ===== 弹窗 ===== */
+#overlay{position:fixed;inset:0;background:rgba(42,37,32,.55);display:none;align-items:center;justify-content:center;z-index:100}
+#modal{background:var(--panel);border-radius:18px;width:min(560px,92vw);max-height:82vh;overflow-y:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:pop .25s}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+#modal h3{font-size:18px;margin-bottom:10px;color:var(--accent)}
+#modal .body{font-size:14px;line-height:1.8;margin-bottom:16px;white-space:pre-wrap}
+.choice{display:block;width:100%;text-align:left;background:#fff;border:2px solid #e6dccb;border-radius:12px;padding:11px 14px;margin-bottom:9px;font-size:13.5px;cursor:pointer;transition:.15s;font-family:inherit}
+.choice:hover:not(:disabled){border-color:var(--accent);background:#fff6ee;transform:translateX(3px)}
+.choice:disabled{opacity:.45;cursor:not-allowed}
+.choice .sub{display:block;font-size:11.5px;color:var(--ink2);margin-top:2px}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:rgba(74,63,53,.95);color:#fff;padding:9px 20px;border-radius:12px;font-size:13.5px;z-index:200;opacity:0;transition:.3s;pointer-events:none;max-width:80vw;text-align:center}
+#toast.show{opacity:1}
+.delta{display:inline-block;margin:2px 6px 2px 0;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:#efe6d2}
+.up{color:var(--green)} .down{color:var(--red)}
+/* 结局 */
+#ending{position:fixed;inset:0;background:linear-gradient(160deg,#2a2520,#4a3f35);display:none;align-items:center;justify-content:center;z-index:300;color:#fff7ea;text-align:center}
+#ending .card{max-width:640px;padding:40px}
+#ending h1{font-size:34px;margin-bottom:16px;color:var(--yellow)}
+#ending p{font-size:15px;line-height:1.9;margin-bottom:10px;opacity:.9}
+#ending .stats{display:flex;gap:18px;justify-content:center;margin:22px 0;font-size:13px;flex-wrap:wrap}
+#ending button{background:var(--accent);color:#fff;border:none;border-radius:12px;padding:12px 34px;font-size:15px;font-weight:800;cursor:pointer;margin-top:10px}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#d8cbb2;border-radius:4px}
+
+/* ===== 手机适配 ===== */
+@media (max-width:768px){
+  #topbar{height:auto;min-height:44px;padding:4px 8px;gap:6px;flex-wrap:wrap}
+  .logo .lg-txt{display:none}
+  #topbar .logo{font-size:19px}
+  #daychip,#phasechip{padding:3px 8px;font-size:11px;border-radius:12px}
+  #apwrap{font-size:11px;gap:3px}
+  .apdot{width:12px;height:12px}
+  #cluebtn{padding:6px 9px;font-size:11px;border-radius:8px}
+  #musicbtn,#sfxbtn{padding:4px 7px;font-size:14px;margin-left:0;border-radius:8px}
+  #statusbar{height:auto;flex-wrap:wrap;padding:7px 10px;gap:5px 12px}
+  .stat{flex:1 1 28%;min-width:28%}
+  .stat .lbl{font-size:9.5px;margin-bottom:2px}
+  .bar{height:9px;border-radius:6px}
+  .mini{display:none}
+  .money{font-size:12px}
+  #modal{padding:18px;border-radius:14px}
+  #modal h3{font-size:16px}
+  #modal .body{font-size:13px;line-height:1.7}
+  .choice{padding:12px 14px;font-size:13px;border-radius:10px}
+  .hotspot .ring{width:40px;height:40px;font-size:17px;border-width:2px}
+  .hotspot .tag{opacity:.92;font-size:10px;top:44px;padding:3px 8px} /* 触屏没有悬停，常显标签 */
+  #chatpanel{border-radius:14px}
+  #chatpanel .msg{font-size:11px}
+  #chatpanel .hd b{font-size:11.5px}
+  #chatToggle{width:40px;height:40px;font-size:17px;top:56px}
+  #scene2btn{padding:6px 10px;font-size:11px;top:10px;left:10px}
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span class="logo">💼 <span class="lg-txt">工位求生</span></span>
+  <span id="daychip">周一 · Day 1</span>
+  <span id="phasechip">上午</span>
+  <div id="apwrap"><span>行动点</span><span id="apdots"></span></div>
+    <button id="cluebtn">📋 今日线索</button>
+    <button id="musicbtn" class="sndbtn" title="背景音乐开关">🎵</button>
+    <button id="sfxbtn" class="sndbtn" title="音效开关（消息提示/键盘/打卡）">🔔</button>
+    <button id="logbtn" class="sndbtn" title="数值流水复盘">📜</button>
+    <button id="helpbtn" class="sndbtn" title="新手指南">❓</button>
+</div>
+
+<div id="main">
+  <div id="stage">
+    <img id="sceneimg" src="assets/office_top.jpg" alt="场景">
+    <div id="tint"></div>
+    <button id="scene2btn">← 返回大办公室</button>
+    <div id="hotspots"></div>
+    <div id="chatpanel">
+      <div class="hd"><span class="reddot"></span><b>打工人互助·摸鱼群（4）</b></div>
+      <div id="chatlog"></div>
+    </div>
+    <button id="chatToggle" title="工作群消息">💬</button>
+  </div>
+</div>
+
+<div id="statusbar">
+  <div class="stat energy"><div class="lbl"><span>⚡ 精力</span><span id="v-energy"></span></div><div class="bar"><div class="fill" id="b-energy"></div></div></div>
+  <div class="stat mood"><div class="lbl"><span>🧠 情绪</span><span id="v-mood"></span></div><div class="bar"><div class="fill" id="b-mood"></div></div></div>
+  <div class="stat kpi"><div class="lbl"><span>📈 KPI</span><span id="v-kpi"></span></div><div class="bar"><div class="fill" id="b-kpi"></div></div></div>
+  <div class="stat trust"><div class="lbl"><span>🫡 老板信任</span><span id="v-trust"></span></div><div class="bar"><div class="fill" id="b-trust"></div></div></div>
+  <div class="stat susp"><div class="lbl"><span>👀 老板怀疑</span><span id="v-susp"></span></div><div class="bar"><div class="fill" id="b-susp"></div></div></div>
+  <div class="stat blame"><div class="lbl"><span>🍤 背锅值</span><span id="v-blame"></span></div><div class="bar"><div class="fill" id="b-blame"></div></div></div>
+  <div class="mini" id="rels"></div>
+  <div class="money" id="v-money"></div>
+</div>
+
+<div id="overlay"><div id="modal"><h3 id="m-title"></h3><div class="body" id="m-body"></div><div id="m-choices"></div></div></div>
+<div id="toast"></div>
+
+<div id="ending"><div class="card">
+  <h1 id="e-title"></h1><p id="e-text"></p><div class="stats" id="e-stats"></div><p id="e-extra"></p>
+  <button onclick="location.reload()">🔄 再上一次班</button>
+</div></div>
+
+<script>
+/* ============================================================
+   工位求生：今日不宜上班 —— 可玩原型
+   双场景：大办公室(情报/社交) + 第一人称工位(执行/抗压)
+   ============================================================ */
+
+// ---------- 工具 ----------
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const pick=arr=>arr[ri(0,arr.length-1)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200);}
+function fmtDelta(d){const s=d>=0?`<span class="delta up">▲ ${d}</span>`:`<span class="delta down">▼ ${Math.abs(d)}</span>`;return s;}
+
+/* ============================================================
+   动态音乐系统（Dynamic Music System）
+   主基调：Cmaj7 → Am7 → Fmaj7 → G7 四小节 Lo-fi 循环（76 BPM，带摇摆）
+   音轨拆分（竖向混音 Vertical Layering）：
+     ① Rhodes 电钢琴和弦（主旋律，永不变）
+     ② 木贝斯（低音）
+     ③ 鼓组：打卡机闷底鼓 + 鼠标点击军鼓 + 嚓声
+     ④ 黑胶底噪 + 偶发爆点（氛围）
+     ⑤ 摸鱼哼唱旋律轨 / 危机心跳轨
+   状态：日常 / 高压干活(BPM+13%，叠打字机音轨) / 摸鱼(去鼓点+旋律) / 危机(抽掉主旋律只留心跳)
+   纯 Web Audio 实时合成，零音频文件、零版权。
+   ============================================================ */
+const Music=(()=>{
+  const midi=m=>440*Math.pow(2,(m-69)/12);
+  const CHORDS=[{ch:[60,64,67,71],bass:36},{ch:[57,60,64,67],bass:33},{ch:[53,57,60,64],bass:29},{ch:[55,59,62,65],bass:31}];
+  const MEL=[76,79,81,84,79,76,74,72,74,76,79,76];
+  const LABEL={normal:'日常',grind:'干活!',slack:'摸鱼~',alert:'!?'}
+  let ctx=null,master=null,lp=null,sfxG=null,mutedMusic=false,mutedSfx=false,state='normal',prev='normal';
+  let bpm=76,step=0,nextT=0,timer=null,musicbtn=null,sfxbtn=null,_nb=null;
+  const L={};
+  const LEVELS={
+    normal:{chords:.8,bass:.85,drums:.6,mel:0,heart:0},
+    grind:{chords:.5,bass:.75,drums:.95,mel:0,heart:0},
+    slack:{chords:.5,bass:.4,drums:0,mel:.75,heart:0},
+    alert:{chords:.08,bass:0,drums:0,mel:0,heart:1},
+  };
+  function init(){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain();master.gain.value=.5;
+    lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;
+    lp.connect(master);master.connect(ctx.destination);
+    ['chords','bass','drums','mel','heart'].forEach(k=>{L[k]=ctx.createGain();L[k].gain.value=0;L[k].connect(lp);});
+    sfxG=ctx.createGain();sfxG.gain.value=1;sfxG.connect(ctx.destination); // 音效独立通道，不经过BGM滤波
+    vinyl();
+    nextT=ctx.currentTime+.15;step=0;
+    timer=setInterval(schedule,60);
+    apply('normal',1.2);
+  }
+  function nb(){const b=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
+  function vinyl(){ // 黑胶底噪 + 偶发爆点，营造"循环打工"的旧唱机质感
+    _nb=_nb||nb();
+    const s=ctx.createBufferSource();s.buffer=_nb;s.loop=true;
+    const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=800;
+    const gg=ctx.createGain();gg.gain.value=.012;
+    s.connect(f);f.connect(gg);gg.connect(master);s.start();
+    setInterval(()=>{if(Math.random()<.45){const t=ctx.currentTime;const p=ctx.createBufferSource();p.buffer=_nb;const g2=ctx.createGain();g2.gain.setValueAtTime(.01+Math.random()*.04,t);g2.gain.exponentialRampToValueAtTime(.0001,t+.03);p.connect(g2);g2.connect(master);p.start(t);p.stop(t+.04);}},600);
+  }
+  function env(gg,t,vel,dur){gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(vel,t+.015);gg.gain.exponentialRampToValueAtTime(.001,t+dur);}
+  function rhodes(m,t,vel,dur=1.3){ // 慵懒电钢琴：三角波+八度泛音，随机微失谐做出 Lo-fi 飘忽感
+    const f=midi(m)*(1+(Math.random()*.005-.0025));
+    const o=ctx.createOscillator();o.type='triangle';o.frequency.value=f;
+    const o2=ctx.createOscillator();o2.type='sine';o2.frequency.value=f*2;
+    const g2=ctx.createGain();g2.gain.value=.22;
+    const gg=ctx.createGain();const fl=ctx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=1500;
+    env(gg,t,vel,dur);
+    o.connect(gg);o2.connect(g2);g2.connect(gg);gg.connect(fl);fl.connect(L.chords);
+    o.start(t);o2.start(t);o.stop(t+dur+.05);o2.stop(t+dur+.05);
+  }
+  function bass(m,t,vel,dur=.7){
+    const o=ctx.createOscillator();o.type='sine';o.frequency.value=midi(m);
+    const gg=ctx.createGain();env(gg,t,vel,dur);
+    o.connect(gg);gg.connect(L.bass);o.start(t);o.stop(t+dur+.05);
+  }
+  function kick(t,vel){ // 很闷的底鼓，像打卡机"咔-咚"
+    const o=ctx.createOscillator();o.type='sine';
+    o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);
+    const gg=ctx.createGain();env(gg,t,vel,.22);
+    o.connect(gg);gg.connect(L.drums);o.start(t);o.stop(t+.25);
+  }
+  function noiseHit(t,vel,dur,type,freq,dest){
+    _nb=_nb||nb();
+    const s=ctx.createBufferSource();s.buffer=_nb;
+    const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;
+    const gg=ctx.createGain();env(gg,t,vel,dur);
+    s.connect(f);f.connect(gg);gg.connect(dest);s.start(t);s.stop(t+dur+.02);
+  }
+  const hat=(t,vel)=>noiseHit(t,vel,.05,'highpass',7000,L.drums);
+  const clickSnare=(t,vel)=>noiseHit(t,vel,.04,'bandpass',2200,L.drums); // 鼠标点击采样感的军鼓
+  const tick=(t,vel)=>noiseHit(t,vel,.03,'bandpass',3600,master); // 打字机
+  function melody(m,t){ // 摸鱼状态：轻哼旋律轨（慢起音+长释放，很 Chill）
+    const o=ctx.createOscillator();o.type='sine';o.frequency.value=midi(m);
+    const gg=ctx.createGain();gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(.3,t+.08);gg.gain.exponentialRampToValueAtTime(.001,t+1.6);
+    const fl=ctx.createBiquadFilter();fl.type='lowpass';fl.frequency.value=2000;
+    o.connect(gg);gg.connect(fl);fl.connect(L.mel);o.start(t);o.stop(t+1.7);
+  }
+  function heart(t,vel){ // 危机心跳：咚-咚……
+    [[0,vel],[.22,vel*.6]].forEach(([dt,v])=>{
+      const o=ctx.createOscillator();o.type='sine';
+      o.frequency.setValueAtTime(75,t+dt);o.frequency.exponentialRampToValueAtTime(38,t+dt+.15);
+      const gg=ctx.createGain();env(gg,t+dt,v,.25);
+      o.connect(gg);gg.connect(L.heart);o.start(t+dt);o.stop(t+dt+.3);
+    });
+  }
+  function schedule(){ // 前瞻调度器：每 60ms 排布未来 300ms 的音符
+    while(nextT<ctx.currentTime+.3){
+      playStep(step,nextT);
+      nextT+=(60/bpm)/2;step=(step+1)%32;
+    }
+  }
+  function playStep(s,t){
+    const bar=Math.floor(s/8),pos=s%8;
+    const tt=pos%2===1?t+(60/bpm)/2*.3:t; // 摇摆节奏（swing）
+    const c=CHORDS[bar];
+    if(state!=='alert'){
+      if(pos===0)c.ch.forEach((n,i)=>rhodes(n,tt,.3-i*.045));
+      else if(pos===3||pos===6){rhodes(c.ch[2],tt,.15);rhodes(c.ch[3],tt,.13);}
+      if(pos===0)bass(c.bass,tt,.5,.9);
+      if(pos===4)bass(c.bass,tt,.32,.5);
+      if(state!=='slack'){
+        if(pos===0)kick(tt,.55);
+        if(pos===4)kick(tt,.4);
+        if(pos===2||pos===6)clickSnare(tt,.28);
+        hat(tt,pos%2?.06:.12);
+        if(state==='grind'&&pos===7&&Math.random()<.4)kick(tt,.3);
+      }
+      if(state==='grind')tick(tt,.04+Math.random()*.09); // 高压：打字机密集音轨
+      if(state==='slack'&&(pos===0||(pos===3||pos===6)&&Math.random()<.6))melody(MEL[(step*3+bar*5)%MEL.length],tt);
+    }else{
+      if(pos===0)heart(tt,.95); // 危机：主旋律彻底消失，只剩心跳
+    }
+  }
+  function apply(s,rt=.8){
+    const now=ctx.currentTime,lv=LEVELS[s];
+    for(const k in lv){L[k].gain.cancelScheduledValues(now);L[k].gain.setValueAtTime(L[k].gain.value,now);L[k].gain.linearRampToValueAtTime(lv[k],now+rt);}
+  }
+  function setState(s){
+    if(!ctx)return;
+    if(s==='alert'&&state!=='alert')prev=state; // 记住危机前的状态，方便无缝切回
+    if(s==='alert'){ // "卡带"中断感：低通滤波猛关再弹开
+      const now=ctx.currentTime;
+      lp.frequency.cancelScheduledValues(now);
+      lp.frequency.setValueAtTime(2600,now);
+      lp.frequency.exponentialRampToValueAtTime(420,now+.12);
+      lp.frequency.exponentialRampToValueAtTime(2600,now+.9);
+    }
+    state=s;
+    bpm=s==='grind'?86:(s==='slack'?72:76); // 高压 BPM +13%，摸鱼放缓
+    apply(s);
+  }
+  function restore(){if(ctx&&state==='alert')setState(prev==='alert'?'normal':prev);}
+  function ding(){ // 群消息"夺命连魂叮"（走音效通道）
+    if(!ctx)return;const t=ctx.currentTime;
+    [880,1174.7].forEach((f,i)=>{const o=ctx.createOscillator();o.type='sine';o.frequency.value=f;const gg=ctx.createGain();env(gg,t+i*.09,.12,.25);o.connect(gg);gg.connect(sfxG);o.start(t+i*.09);o.stop(t+i*.09+.3);});
+  }
+  function keyTick(){if(ctx)noiseHit(ctx.currentTime,.1,.03,'bandpass',3600,sfxG);}
+  function punch(){ // 打卡机重锤音效（走音效通道）
+    if(!ctx)return;const t=ctx.currentTime;
+    const o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(50,t+.15);
+    const gg=ctx.createGain();env(gg,t,.7,.3);
+    o.connect(gg);gg.connect(sfxG);o.start(t);o.stop(t+.35);
+  }
+  function bindMusic(btn){ // 🎵 背景音乐开关
+    musicbtn=btn;
+    btn.onclick=()=>{if(!ctx){start();return;}mutedMusic=!mutedMusic;master.gain.value=mutedMusic?0:.5;btn.classList.toggle('off',mutedMusic);};
+  }
+  function bindSfx(btn){ // 🔔 音效开关
+    sfxbtn=btn;
+    btn.onclick=()=>{if(!ctx){start();return;}mutedSfx=!mutedSfx;sfxG.gain.value=mutedSfx?0:1;btn.classList.toggle('off',mutedSfx);};
+  }
+  function start(){if(!ctx)init();}
+  return{start,bindMusic,bindSfx,setState,restore,ding,keyTick,punch,getState:()=>state};
+})();
+// 浏览器要求音频必须由用户手势触发：首次点击任意位置即开始播放 BGM
+document.addEventListener('click',()=>Music.start(),{once:true});
+
+// ---------- 游戏状态 ----------
+const DAYS=['周一','周二','周三','周四','周五'];
+let S;
+function newGame(){
+  S={
+    day:0, phase:'上午', ap:3, scene:'office',
+    energy:10, maxEnergy:10, mood:62, kpi:0, trust:0, susp:8, blame:0, money:2000,
+    rel:{A:2,B:1,C:3},
+    bossIntent:null, bossKnown:false,
+    colIntent:{}, colKnown:{A:false,B:false,C:false},
+    tasks:[], doneTasks:[],
+    onTimeCount:0, quitEarly:false, lampUsed:false, defended:false,
+    netcost:0, weekReport:{done:0,slack:0}, peeing:false, chatOpen:true, log:[],
+    gameOver:false
+  };
+}
+// ---------- 存档系统 ----------
+function save(){try{localStorage.setItem('gongwei_save',JSON.stringify(S));}catch(e){}}
+function loadSave(){try{const s=localStorage.getItem('gongwei_save');return s?JSON.parse(s):null;}catch(e){return null;}}
+function clearSave(){try{localStorage.removeItem('gongwei_save');}catch(e){}}
+const BOSS_INTENTS=[
+  {id:'chase',   name:'催进度', clue:'老板在群里连发三条"收到请回复"，还@了全体。', hint:'像是抓进度……也可能是查态度。'},
+  {id:'attend',  name:'抓考勤', clue:'前台小姐姐说：老板今早翻了半天打卡记录。', hint:'小心，今天迟到和摸鱼代价很大。'},
+  {id:'scapegoat',name:'找背锅', clue:'老板一上午在会议室打电话，脸色铁青地出来。', hint:'客户那边好像出事了，有人在找……背锅侠。'},
+  {id:'watch',   name:'盯进度', clue:'老板路过你工位，看了两眼屏幕，点了点头。', hint:'他可能随时来查你的活。'},
+  {id:'cake',    name:'画饼',   clue:'老板说"最近大家辛苦了"，还点了下午茶。', hint:'是真心，还是裁员前兆？不好说。'},
+  {id:'cost',    name:'控成本', clue:'行政通知：即日起打印必须双面，零食柜上锁。', hint:'公司现金流可能紧张了。'},
+  {id:'badmood', name:'心情差', clue:'老板今早摔门进了办公室，全员大气不敢出。', hint:'今天别去触霉头，汇报收益减半。'},
+];
+const COL_INTENTS={
+  B:{ // 卷王
+    steal:{name:'想抢你的功', clue:'B 突然凑过来："你那个 PPT 写到哪了？老板刚问过我哦～"'},
+    ally:{name:'想拉你组队', clue:'B 给你带了杯咖啡："咱们组个搭子，一起往上爬？"'},
+    suck:{name:'要在老板面前表现', clue:'B 一早就抱着电脑进了老板办公室，笑得特别灿烂。'},
+    backstab:{name:'准备拆台', clue:'B 在群里@你："上周说好的风险点，你确认过了吧？"'},
+  },
+  A:{ // 老好人
+    askhelp:{name:'想找你帮忙', clue:'A 在打印机旁叹气，抱着一摞表走来走去。'},
+    good:{name:'真心想帮你', clue:'A 悄悄在你桌上放了块巧克力，附纸条"加油"。'},
+    push:{name:'想把活推给你', clue:'A 发消息："哎呀我这有个小事，只有你能帮忙了……"'},
+  },
+  C:{ // 八卦王
+    info:{name:'有老板的八卦', clue:'C 在饮水机旁左顾右盼，欲言又止。'},
+    spread:{name:'想打听你的事', clue:'C 在群里发了个意味深长的表情包："有些人啊~"'},
+    warn:{name:'想提醒你', clue:'C 私聊你："保重，今天空气里有股味儿。"'},
+  },
+};
+
+// ---------- 任务模板 ----------
+function genTasks(){
+  const urgentT=pick(['明早截止','今天下班前']);
+  const t=[
+    {id:1,name:'给老板的汇报PPT', vis:'高', visN:3, diff:ri(4,6), risk:0, prog:ri(0,20), urgent:urgentT, type:'汇报'},
+    {id:2,name:'客户改需求：返工方案', vis:'中', visN:2, diff:ri(3,6), risk:ri(15,30), prog:ri(10,30), urgent:'本周', type:'客户'},
+    {id:3,name:'帮部门整理数据表', vis:'低', visN:1, diff:ri(2,4), risk:0, prog:ri(0,15), urgent:'本周', type:'杂活'},
+  ];
+  if(S.day>=3) t.push({id:4,name:'跨部门扯皮：对齐口径', vis:'中', visN:2, diff:ri(4,7), risk:ri(10,25), prog:0, urgent:'本周', type:'扯皮'});
+  return t;
+}
+
+// ---------- 聊天面板 ----------
+function chat(who,text,cls){
+  const names={boss:'老板',B:'卷王B',A:'老好人A',C:'八卦王C',sys:'系统',me:'你',hr:'HR'};
+  const log=$('chatlog');
+  const d=document.createElement('div');
+  d.className='msg '+(cls||'');
+  d.innerHTML=`<div class="who">${names[who]||who}</div>${text}`;
+  log.appendChild(d); log.scrollTop=log.scrollHeight;
+  if(who==='boss')Music.ding(); // 老板发消息 = 夺命连魂叮
+  while(log.children.length>40) log.removeChild(log.firstChild);
+}
+
+// ---------- 场景与热区 ----------
+const HOTSPOTS={
+  office:[
+    {x:71,y:20,icon:'🚪',label:'老板办公室',act:'bossRoom'},
+    {x:44,y:31,icon:'😎',label:'卷王B',act:'talkB'},
+    {x:12,y:41,icon:'☕',label:'八卦王C（饮水机）',act:'talkC'},
+    {x:55,y:70,icon:'🖨️',label:'老好人A（打印机）',act:'talkA'},
+    {x:76,y:58,icon:'🎮',label:'休息区（沙发/街机）',act:'rest'},
+    {x:12,y:83,icon:'💺',label:'你的工位 →',act:'gotoDesk'},
+  ],
+  desk:[
+    {x:14,y:74,icon:'⌨️',label:'电脑：推进任务',act:'work'},
+    {x:38,y:67,icon:'☕',label:'咖啡：回精力',act:'coffee'},
+    {x:27,y:65,icon:'🎧',label:'耳机：进入防御姿态',act:'defend'},
+    {x:15,y:49,icon:'🍫',label:'抽屉：零食续命',act:'snack'},
+    {x:52,y:55,icon:'💡',label:'台灯：加班模式',act:'lamp'},
+    {x:87,y:26,icon:'📌',label:'白板：任务看板',act:'board'},
+  ]
+};
+// 把群聊面板精确叠在图1自带的白色圆角框上（按图片坐标换算，窗口缩放自适应）
+function anchorChat(){
+  const p=$('chatpanel'); if(!p)return;
+  const st=$('stage'),sw=st.clientWidth,sh=st.clientHeight;
+  const mobile=window.innerWidth<768;
+  $('chatToggle').style.display=((S.scene!=='office')||mobile)?'block':'none';
+  if(S.scene!=='office'||mobile){ // 工位场景或手机窄屏：右上角悬浮小窗（手机竖屏下白框会被裁出画面）
+    p.style.display=S.chatOpen?'flex':'none';
+    p.style.left='auto';p.style.right='10px';p.style.top='8px';
+    p.style.width='min(72vw,280px)';p.style.height='min(42vh,360px)';
+    return;
+  }
+  const iw=2000,ih=1152,sc=Math.max(sw/iw,sh/ih); // object-fit:cover 的实际渲染尺寸
+  const rw=iw*sc,rh=ih*sc,ox=(sw-rw)/2,oy=(sh-rh)/2;
+  p.style.display='flex';
+  p.style.left=(ox+rw*0.795)+'px';p.style.top=(oy+rh*0.075)+'px';
+  p.style.width=(rw*0.188)+'px';p.style.height=(rh*0.69)+'px';p.style.right='auto';
+}
+window.addEventListener('resize',anchorChat);
+function renderScene(){
+  const isDesk=S.scene==='desk';
+  $('sceneimg').src=isDesk?'assets/desk_fp.jpg':'assets/office_top.jpg';
+  $('scene2btn').style.display=isDesk?'block':'none';
+  $('chatToggle').style.display=(isDesk||window.innerWidth<768)?'block':'none';
+  applyTint();
+  const hs=$('hotspots'); hs.innerHTML='';
+  HOTSPOTS[S.scene].forEach(h=>{
+    const el=document.createElement('div');
+    el.className='hotspot'; el.style.left=h.x+'%'; el.style.top=h.y+'%';
+    el.innerHTML=`<div class="ring">${h.icon}</div><div class="tag">${h.label}</div>`;
+    el.onclick=()=>doAction(h.act);
+    hs.appendChild(el);
+  });
+  requestAnimationFrame(anchorChat);
+}
+function applyTint(){
+  const t=$('tint');
+  if(S.phase==='上午') t.style.background=S.scene==='desk'?'linear-gradient(180deg,rgba(255,220,150,.10),transparent 40%)':'transparent';
+  else if(S.phase==='下午') t.style.background='linear-gradient(180deg,rgba(255,170,90,.14),transparent 50%)';
+  else t.style.background=S.scene==='desk'?'rgba(10,15,40,.45)':'rgba(10,15,40,.30)';
+}
+
+// ---------- HUD ----------
+function renderHUD(){
+  $('daychip').textContent=`${DAYS[S.day]} · Day ${S.day+1}`;
+  $('phasechip').textContent=S.phase;
+  const dots=$('apdots'); dots.innerHTML='';
+  for(let i=0;i<3;i++){const d=document.createElement('span');d.className='apdot'+(i<3-S.ap?' used':'');dots.appendChild(d);}
+  const pct=(v,a,b)=>clamp((v-a)/(b-a)*100,0,100);
+  $('v-energy').textContent=S.energy+'/'+S.maxEnergy; $('b-energy').style.width=pct(S.energy,0,S.maxEnergy)+'%';
+  $('v-mood').textContent=S.mood; $('b-mood').style.width=S.mood+'%';
+  $('b-mood').style.background=S.mood<30?'var(--red)':'var(--yellow)';
+  $('v-kpi').textContent=S.kpi; $('b-kpi').style.width=pct(S.kpi,0,120)+'%';
+  $('v-trust').textContent=S.trust; $('b-trust').style.width=pct(S.trust,-50,50)+'%';
+  $('b-trust').style.background=S.trust<0?'var(--red)':'var(--accent)';
+  $('v-susp').textContent=S.susp; $('b-susp').style.width=S.susp+'%';
+  $('v-blame').textContent=S.blame; $('b-blame').style.width=S.blame+'%';
+  $('v-money').textContent='💰 ¥'+S.money;
+  $('rels').innerHTML=`同事：A <b>${S.rel.A>=0?'+':''}${S.rel.A}</b> ｜ B <b>${S.rel.B>=0?'+':''}${S.rel.B}</b> ｜ C <b>${S.rel.C>=0?'+':''}${S.rel.C}</b>`;
+  save(); // 每次数值变动自动存档，刷新/关页面不丢
+}
+
+// ---------- 状态变更 ----------
+function chg(d,silent){
+  const parts=[];
+  for(const k in d){
+    const map={energy:'精力',mood:'情绪',kpi:'KPI',trust:'信任',susp:'怀疑',blame:'背锅值',money:'存款'};
+    if(k==='rel'){for(const w in d.rel){S.rel[w]=clamp(S.rel[w]+d.rel[w],-10,10);parts.push(`${w}关系 ${fmtDelta(d.rel[w])}`);}continue;}
+    if(k==='energy'){S.energy=clamp(S.energy+d.energy,0,S.maxEnergy);parts.push(`精力 ${fmtDelta(d.energy)}`);continue;}
+    if(k==='mood'){S.mood=clamp(S.mood+d.mood,0,100);parts.push(`情绪 ${fmtDelta(d.mood)}`);continue;}
+    if(k==='kpi'){S.kpi=Math.max(0,S.kpi+d.kpi);parts.push(`KPI ${fmtDelta(d.kpi)}`);continue;}
+    if(k==='trust'){S.trust=clamp(S.trust+d.trust,-50,50);parts.push(`信任 ${fmtDelta(d.trust)}`);continue;}
+    if(k==='susp'){S.susp=clamp(S.susp+d.susp,0,100);parts.push(`怀疑 ${fmtDelta(d.susp)}`);continue;}
+    if(k==='blame'){S.blame=clamp(S.blame+d.blame,0,100);parts.push(`背锅值 ${fmtDelta(d.blame)}`);continue;}
+    if(k==='money'){S.money+=d.money;parts.push(`存款 ${fmtDelta(d.money)}`);continue;}
+  }
+  renderHUD();
+  if(parts.length&&S.log)S.log.push({d:S.day,p:S.phase,t:parts.join('  ')}); // 数值流水，供复盘
+  if(!silent&&parts.length) toast(parts.join('  '));
+  if(S.mood<30&&Math.random()<0.25&&!S.gameOver) breakdown();
+  if(S.susp>=70&&!S.gameOver) bossTalk();
+  return parts.join('  ');
+}
+
+// ---------- 弹窗系统 ----------
+let modalCb=null;
+function showEvent(title,body,choices,cb){
+  $('m-title').textContent=title; $('m-body').innerHTML=body;
+  const box=$('m-choices'); box.innerHTML='';
+  choices.forEach(c=>{
+    const b=document.createElement('button'); b.className='choice';
+    b.innerHTML=c.label+(c.sub?`<span class="sub">${c.sub}</span>`:'');
+    b.disabled=!!c.disabled;
+    b.onclick=()=>{ if(c.disabled)return; hideModal(); c.fn&&c.fn(); };
+    box.appendChild(b);
+  });
+  modalCb=cb||null;
+  $('overlay').style.display='flex';
+}
+function hideModal(){$('overlay').style.display='none';}
+$('overlay').onclick=e=>{if(e.target.id==='overlay'&&modalCb){hideModal();modalCb();modalCb=null;}};
+function closeModal(cb){hideModal(); if(cb&&modalCb)modalCb(); modalCb=null;}
+
+// ---------- 新手引导 ----------
+const TUT=[
+  {t:'🧭 入职指南 1/3',b:'屏幕上的发光圆圈是"可交互热点"：\n点同事 → 社交、打听；点老板办公室 → 汇报、探口风；点「你的工位」→ 切换到干活场景。\n每个时段有 3 点行动点（AP），大部分动作要消耗它。'},
+  {t:'🧭 入职指南 2/3',b:'顶栏「📋 今日线索」：老板和同事每天只给模糊暗示。\n找八卦王C花 1AP 打听，可以把 ❓ 变成 ✅ 确认情报，再决定今天怎么分配行动点。'},
+  {t:'🧭 入职指南 3/3',b:'顶栏「📜 流水」记录每一笔数值涨跌，背了锅可以复盘。\n🎵/🔔 分别控制背景音乐和音效。进度自动存档，刷新页面不丢。\n周五下午有周会答辩，撑过去就是你的第一周！'},
+];
+let tutStep=0,tutDone=null;
+function showTut(done){
+  if(done!==undefined)tutDone=done;
+  showEvent(TUT[tutStep].t,TUT[tutStep].b,
+    [{label:tutStep<2?'下一步 →':'💼 知道了，开始打工！',fn:()=>{tutStep++;if(tutStep<3){showTut();}else{try{localStorage.setItem('gongwei_tut','1');}catch(e){}const f=tutDone;tutDone=null;if(f)f();}}}],null);
+}
+
+// ---------- 每日流程 ----------
+function startDay(){
+  Music.setState('normal'); Music.punch(); // 打卡机"咔咚"一声，新的一天开始了
+  S.phase='上午'; S.ap=3; S.energy=S.maxEnergy; S.peeing=false; S.defended=false;
+  S.bossIntent=pick(BOSS_INTENTS); S.bossKnown=false;
+  S.colIntent={B:pick(Object.keys(COL_INTENTS.B)),A:pick(Object.keys(COL_INTENTS.A)),C:pick(Object.keys(COL_INTENTS.C))};
+  S.colKnown={A:false,B:false,C:false};
+  S.tasks=genTasks();
+  renderScene(); renderHUD();
+  let seen=false; try{seen=!!localStorage.getItem('gongwei_tut');}catch(e){}
+  if(!seen) showTut(morningChoice); else morningChoice();
+}
+function morningChoice(){
+  const attend=S.bossIntent.id==='attend'; // 今天抓考勤的话，迟到惩罚翻倍
+  showEvent(`☀️ ${DAYS[S.day]}早晨 · 通勤打卡`,
+`地铁上人挤人，你看了眼手机——9:02 了。
+【今日线索】${S.bossIntent.clue}
+（老板今日意图：？？？ 可以花行动点向 C 打听）`,
+    [
+      {label:'🏃 狂奔准点打卡',sub:'情绪 -3，安全',fn:()=>{chg({mood:-3});chat('sys','你压着 9:00 的尾巴打上了卡，背后全是汗。','sys');chat('boss',pick(['今天的日报，中午前我要看到。','收到请回复。','都动起来，别摸鱼。']),'boss');afterMorningChoice();}},
+      {label:'😴 迟到10分钟，装病发消息',sub:'情绪 +5；今天抓考勤的话怀疑 +15，否则 +5',fn:()=>{const pen=attend?15:5;chg({mood:5,susp:pen});chat('sys','你发了条"肠胃炎"消息，工位空到 9:10。','sys');if(attend)chat('boss','@你 考勤记录我会看的。','boss');afterMorningChoice();}},
+      {label:'☕ 顺路帮同事带咖啡',sub:'全员关系 +1，情绪 -2',fn:()=>{chg({mood:-2,rel:{A:1,B:1,C:1}});chat('sys','你拎着四杯咖啡进电梯，同事们的眼神都柔和了。','sys');afterMorningChoice();}},
+    ]);
+  renderScene(); renderHUD();
+}
+function afterMorningChoice(){
+  renderScene(); renderHUD();
+  toast(`${DAYS[S.day]}上午：3 点行动点。去大办公室走动，或进你的工位干活。`);
+}
+function autoPhaseEnd(){ // 行动点用完进入下一时段；如果玩家正开着弹窗（如任务看板），等他关完再弹
+  if(S.ap<=0&&(S.phase==='上午'||S.phase==='下午')&&!S.gameOver){
+    if($('overlay').style.display==='flex'){setTimeout(autoPhaseEnd,400);}
+    else phaseEnd();
+  }
+}
+function useAP(n,cb){
+  if(S.ap<n){toast('这个时段的行动点不够了！');return false;}
+  S.ap-=n; renderHUD();
+  if(S.ap<=0) setTimeout(autoPhaseEnd,600);
+  if(cb)cb();
+  return true;
+}
+function phaseEnd(){
+  if(S.phase==='上午') lunchBreak();
+  else if(S.phase==='下午') eveningChoice();
+}
+function lunchBreak(){
+  Music.setState('slack'); // 午休：去鼓点，哼唱旋律进来
+  S.phase='午休';
+  showEvent('🍱 午休 12:30',
+`终于到午休。楼下食堂今天有糖醋排骨。
+（午休不耗行动点，选一件事做）`,
+    [
+      {label:'🍚 好好吃饭',sub:'精力 +3',fn:()=>{chg({energy:0});S.energy=clamp(S.energy+3,0,S.maxEnergy);renderHUD();startAfternoon();}},
+      {label:'👥 跟同事拼桌吃饭',sub:'随机同事关系 +2，精力 +1',fn:()=>{const w=pick(['A','B','C']);chg({rel:{[w]:2}});S.energy=clamp(S.energy+1,0,S.maxEnergy);chat(w,pick({A:'这个排骨可以，明天还来！',B:'吃快点，下午还有活。',C:'跟你说个事，你可别外传……'})[w],w.toLowerCase());startAfternoon();}},
+      {label:'📱 独自刷手机',sub:'情绪 +8',fn:()=>{chg({mood:8});startAfternoon();}},
+      {label:'💻 边吃边干活',sub:'随机任务进度 +20%，精力 -2，情绪 -4',fn:()=>{const t=pick(S.tasks);t.prog=clamp(t.prog+20,0,100);S.energy=clamp(S.energy-2,0,S.maxEnergy);chg({mood:-4});toast(`「${t.name}」进度 +20%`);startAfternoon();}},
+    ]);
+  renderHUD();
+}
+function startAfternoon(){S.phase='下午';S.ap=3;Music.setState('normal');renderScene();renderHUD();toast('下午 3 点行动点。下午老板随时可能巡查……');maybeAfternoonEvent();}
+function eveningChoice(){
+  S.phase='傍晚'; renderScene(); renderHUD();
+  const undone=S.tasks.filter(t=>t.urgent.includes('今天')&&t.prog<70);
+  showEvent('🌆 傍晚 18:00',
+`窗外的天暗下来了。同事陆续收拾东西。
+${undone.length?`⚠️ 有紧急任务没完成：「${undone[0].name}」进度 ${undone[0].prog}%`:'今天的活基本干完了。'}
+（你本周已准点下班 ${S.onTimeCount} 次）`,
+    [
+      {label:'🚪 准点下班，头也不回',sub:'怀疑 +5，情绪 +10，准点下班 +1',fn:()=>{chg({susp:5,mood:10});S.onTimeCount++;dayEnd();}},
+      {label:'🎭 表演加班（再坐20分钟）',sub:'信任 +3，情绪 -5，怀疑 -2',fn:()=>{chg({trust:3,mood:-5,susp:-2});chat('boss','嗯，这种态度就很好。','boss');dayEnd();}},
+      {label:'💻 真加班 2 小时',sub:'精力 -3，情绪 -12，紧急任务进度 +30%，KPI +5',fn:()=>{const t=undone[0]||S.tasks[0];t.prog=clamp(t.prog+30,0,100);chg({energy:-3,mood:-12,kpi:5});applyTint();chat('sys','22:14，办公楼只剩你工位的灯。','sys');dayEnd();}},
+      {label:'🍺 请同事喝一杯',sub:'花钱 ¥150，全员关系 +2，情绪 +6',fn:()=>{if(S.money<150){toast('存款不足……');return;}chg({money:-150,rel:{A:2,B:2,C:2},mood:6});chat('C','老板其实每周三都去打高尔夫，这钱花得值~','c');dayEnd();}},
+    ]);
+}
+function dayEnd(){
+  S.phase='结算';
+  let txt=''; const parts=[];
+  chg({money:600},true); if(S.log.length)S.log[S.log.length-1].t='💰 日结工资 +¥600（攒够 ¥5000 可触发跑路结局）';
+  // 紧急任务未完成惩罚
+  const fail=S.tasks.filter(t=>t.urgent.includes('今天')&&t.prog<70);
+  fail.forEach(t=>{
+    chg({trust:-5,blame:8,susp:5},true);
+    parts.push(`「${t.name}」没交 → 信任 -5，背锅值 +8`);
+    chat('boss',`@你 说好的今天给呢？`,`boss`);
+  });
+  const done=S.tasks.filter(t=>t.prog>=70);
+  done.forEach(t=>{chg({kpi:t.visN*6},true);parts.push(`「${t.name}」完成 → KPI +${t.visN*6}`);});
+  // 情绪结算
+  const lines=parts.join('\n')||'今天平稳度过，没有惊天动地，也没有背锅。';
+  const moodTip=S.mood<30?'⚠️ 你的情绪已经很低了，小心崩溃。':(S.mood>=70?'✨ 情绪良好，今天扛住了。':'');
+  showEvent(`🌙 ${DAYS[S.day]} · 日结算`,lines+`\n\n精力 ${S.energy} ｜ 情绪 ${S.mood} ｜ KPI ${S.kpi} ｜ 信任 ${S.trust} ｜ 怀疑 ${S.susp} ｜ 背锅值 ${S.blame}\n${moodTip}`,
+    [{label:'😴 下班回家',fn:()=>nextDay()}]);
+}
+function nextDay(){
+  if(S.day>=4){weeklyMeeting();return;}
+  S.day++; startDay();
+}
+
+// ---------- 崩溃 / 老板谈话 ----------
+function breakdown(){
+  S.gameOver=true;
+  Music.setState('alert');
+  showEvent('💥 情绪崩溃','你盯着屏幕，突然一个字也打不出来。眼泪砸在键盘上。\n你跟老板请了病假，游戏结束……下次记得摸鱼，别硬扛。',
+    [{label:'😭 结束',fn:()=>ending('breakdown')}]);
+}
+function bossTalk(){
+  Music.setState('alert'); // 老板谈话：主旋律消失，只剩心跳
+  showEvent('🚪 "来我办公室一下"',
+`老板背着手："最近啊……我观察你一阵子了。你解释解释？"
+（当前怀疑 ${S.susp}，信任 ${S.trust}）`,
+    [
+      {label:'🙇 认错',sub:'怀疑 -25，背锅值 +10',fn:()=>{chg({susp:-25,blame:10});resumeAfterTalk();}},
+      {label:'🗣️ 认真解释 + 拿证据',sub:'若信任>0：怀疑 -30；否则怀疑 -10，怀疑翻倍风险',fn:()=>{if(S.trust>0){chg({susp:-30});chat('boss','行，我看人还行。','boss');}else{chg({susp:-10});}resumeAfterTalk();}},
+      {label:'👉 甩锅给卷王B',sub:'B关系 -4，成功(60%)怀疑-20，失败背锅+20',fn:()=>{if(Math.random()<0.6){chg({susp:-20,rel:{B:-4}});}else{chg({blame:20,rel:{B:-4},susp:10});chat('boss','你俩的事你们自己捋清楚。','boss');}resumeAfterTalk();}},
+      {label:'🤐 沉默',sub:'怀疑 -8，信任 -3',fn:()=>{chg({susp:-8,trust:-3});resumeAfterTalk();}},
+      {label:'辞职信（拍桌上）',sub:'直接进入跑路结局（需存款≥¥5000）',fn:()=>{if(S.money>=5000){ending('escape');}else{chg({susp:15,trust:-10});chat('boss','存款没攒够就别学人家裸辞。','boss');resumeAfterTalk();}}},
+    ]);
+}
+function resumeAfterTalk(){ Music.restore(); if(S.susp<70) toast('谈话结束，回到工位。继续行动。'); }
+
+// ---------- 行动实现 ----------
+function doAction(act){
+  if(S.gameOver)return;
+  if(S.phase==='午休'||S.phase==='结算'||S.phase==='傍晚'){ if(act!=='board'){toast('现在不是干活的时候');return;} }
+  const inOffice=S.scene==='office';
+  switch(act){
+    case 'gotoDesk': S.scene='desk'; renderScene(); toast('回到工位。点击电脑干活，注意弹窗和老板身影。'); break;
+    case 'board': showTaskBoard(); break;
+    case 'work': if(inOffice){toast('在大办公室干不了活，去你的工位');break;} doWork(); break;
+    case 'coffee': if(inOffice){toast('去你的工位桌上有咖啡');break;} doCoffee(); break;
+    case 'defend': if(inOffice){toast('在工位才有耳机可戴');break;} doDefend(); break;
+    case 'snack': if(inOffice){toast('零食在你工位抽屉里');break;} doSnack(); break;
+    case 'lamp': if(inOffice){toast('台灯在你的工位上');break;} doLamp(); break;
+    case 'bossRoom': doBossRoom(); break;
+    case 'talkB': doTalkB(); break;
+    case 'talkC': doTalkC(); break;
+    case 'talkA': doTalkA(); break;
+    case 'rest': doRest(); break;
+  }
+}
+function showTaskBoard(){
+  const rows=S.tasks.map(t=>`「${t.name}」${t.type}｜可见度${t.vis}｜难度${t.diff}｜风险${t.risk}%\n　截止：${t.urgent}｜进度 ${t.prog}%`).join('\n\n');
+  showEvent('📌 任务看板',rows||'暂时没有任务。',
+    [{label:'知道了',fn:()=>{}}]);
+}
+// 推进任务
+function doWork(){
+  if(S.energy<2){toast('精力不足，先喝杯咖啡或吃点东西');return;}
+  const choices=S.tasks.map(t=>({label:`推进「${t.name}」`,sub:`耗2精力｜难度${t.diff}｜当前${t.prog}%｜${t.urgent}`,fn:()=>workOn(t)}));
+  choices.push({label:'算了',fn:()=>{}});
+  showEvent('💻 干活','选择要推进的任务：',choices);
+}
+function workOn(t){
+  if(!useAP(2))return;
+  Music.setState('grind'); // 疯狂干活：BPM+13%，打字机音轨叠入
+  for(let i=0;i<6;i++)setTimeout(()=>Music.keyTick(),i*140+Math.random()*80);
+  chg({energy:-2});
+  let gain,txt;
+  const roll=ri(1,10)+S.mood<30?-2:0;
+  const judge=ri(1,10)+(S.mood<30?-2:0)+(S.defended?0:0);
+  if(judge>=t.diff){gain=ri(30,45);txt='你进入心流，噼里啪啦一顿输出。';}
+  else{gain=ri(10,18);txt='思路卡住了，删了又写写了又删……';}
+  if(S.peeing){gain=Math.max(8,Math.round(gain*0.55));txt+='\n🚽 尿意难忍，效率大打折扣（去休息区顺路厕所可解除）';} // 尿意真debuff
+  t.prog=clamp(t.prog+gain,0,100);
+  // 风险事件
+  let riskTxt='';
+  if(Math.random()*100<t.risk){chg({blame:5},true);riskTxt='\n⚠️ 突发：'+pick(['客户又改需求了！这锅先记你头上（背锅值+5）','数据对不上，你重做了半小时','跨部门的人开始扯皮，你被拉进会议']);}
+  toast(`「${t.name}」进度 +${gain}%`);
+  chat('sys',txt+`（进度→${t.prog}%）`+riskTxt,'sys');
+}
+// 咖啡
+function doCoffee(){
+  chg({energy:4});
+  S.peeing=true;
+  Music.setState('slack'); // 喝口咖啡喘口气
+  setTimeout(()=>{if(Music.getState()!=='alert')Music.setState('normal');},9000);
+  toast('咖啡 +4 精力。呃，有点想上厕所……（干活效率下降，去休息区顺路厕所解除）');
+  chat('sys','第三杯了。你的手在抖，但灵魂清醒。','sys');
+}
+// 防御姿态
+function doDefend(){
+  S.defended=true;
+  chg({mood:-2});
+  toast('🎧 戴上耳机，表情管理拉满：我很忙。摸鱼/被巡查的怀疑减半。');
+}
+// 零食
+function doSnack(){
+  chg({mood:6});
+  Music.setState('slack');
+  setTimeout(()=>{if(Music.getState()!=='alert')Music.setState('normal');},9000);
+  toast('抽屉里的辣条立大功。情绪 +6');
+}
+// 台灯加班（耗1AP，仅下午/傍晚可用）
+function doLamp(){
+  if(S.phase!=='下午'&&S.phase!=='傍晚'){toast('还没到开台灯的时候');return;}
+  if(!useAP(1))return;
+  const t=S.tasks.reduce((a,b)=>a.prog<b.prog?b:a);
+  t.prog=clamp(t.prog+25,0,100);
+  chg({energy:-2,mood:-8,trust:2});
+  applyTint();
+  toast(`深夜加班模式：「${t.name}」+25%，信任+2，情绪-8`);
+  chat('sys','台灯"啪"地亮了。窗外全黑，只有屏幕的幽光和你。','sys');
+}
+// 老板办公室
+function doBossRoom(){
+  const ready=S.tasks.filter(t=>t.prog>=50&&t.visN>=2);
+  showEvent('🚪 老板办公室',
+`门虚掩着，里面飘出一股茶味。
+${S.bossKnown?`（已知老板今日意图：${S.bossIntent.name}）`:'（你还不确定老板今天想干嘛）'}`,
+    [
+      {label:'🗣️ 主动汇报进度',sub:'需要有一个可见度≥中、进度≥50%的任务',disabled:ready.length===0,fn:()=>bossReport(ready[0])},
+      {label:'👀 探探口风',sub:'50%概率获知今日意图线索，10%概率怀疑+5',fn:()=>{if(Math.random()<0.5){S.bossKnown=true;toast('你套出了话：老板今天在关注"'+S.bossIntent.name+'"！');chat('boss',pick(['最近那个项目，你盯紧点。','我怎么看报表对不上？','年轻人要有狼性。']),'boss');}else{chg({susp:5});toast('老板意味深长地看了你一眼……怀疑 +5');}}},
+      {label:'🚶 假装路过',fn:()=>toast('你优雅地路过了老板办公室。什么都没发生。')},
+    ]);
+}
+function bossReport(t){
+  if(!useAP(1))return;
+  let trustGain=0,suspGain=0;
+  const intentMod=S.bossIntent.id==='watch'||S.bossIntent.id==='chase'?1.5:(S.bossIntent.id==='badmood'?0.5:1);
+  showEvent('🗣️ 汇报「'+t.name+'」',`当前进度 ${t.prog}%。怎么说？`,
+    [
+      {label:'如实汇报',sub:'信任 +2×修正',fn:()=>{trustGain=Math.round(2*intentMod);chg({trust:trustGain});endReport();}},
+      {label:'适度美化',sub:'信任 +4×修正，怀疑 +4',fn:()=>{trustGain=Math.round(4*intentMod);chg({trust:trustGain,susp:4});endReport();}},
+      {label:'夸大其词',sub:'信任 +7×修正，怀疑 +10',fn:()=>{trustGain=Math.round(7*intentMod);chg({trust:trustGain,susp:10});chat('boss','……真有你说的这么顺？','boss');endReport();}},
+    ]);
+  function endReport(){t.prog=clamp(t.prog-10,0,100);toast('汇报完毕，信任 +'+trustGain);}
+}
+// 同事交互
+function doTalkB(){
+  const known=S.colKnown.B;
+  showEvent('😎 卷王B',`B 推了推眼镜："哟，${pick(['忙什么呢？','老板刚才问起你了。','咱们聊聊？'])}"
+${known?`（情报：B 今日意图——${COL_INTENTS.B[S.colIntent.B].name}）`:'（不知道他今天想干嘛，找 C 打听）'}`,
+    [
+      {label:'敷衍他："还行还行"',sub:'无消耗，无事发生',fn:()=>toast('你微笑着糊弄过去了。')},
+      {label:'🤝 向他求助（1AP）',sub:'耗1AP+1关系，任务进度+25%；他记下你欠人情',fn:()=>{if(!useAP(1))return;const t=S.tasks[0];t.prog=clamp(t.prog+25,0,100);chg({rel:{B:-1}});toast('B 两下就搞定了你卡半天的部分。「'+t.name+'」+25%（你欠他个人情）');chat('B','小事一桩，下次你帮我就是了。','b');}},
+      {label:'😏 阴阳回去："老板可真关心你啊"',sub:'B关系 -2，情绪 +5',fn:()=>{chg({rel:{B:-2},mood:5});chat('B','……呵。','b');}},
+      {label:'🤗 顺着他组队向上管理',sub:'B关系 +2，信任 +3，但怀疑 +6',fn:()=>{chg({rel:{B:2},trust:3,susp:6});chat('B','聪明人。以后咱俩信息互通。','b');}},
+    ]);
+}
+function doTalkC(){
+  showEvent('☕ 八卦王C（饮水机旁）','C 压低声音："来来来，接水吗？"',
+    [
+      {label:'👂 打听老板今日意图（1AP）',sub:'耗1AP，获得老板意图+全部同事意图',fn:()=>{if(!useAP(1))return;S.bossKnown=true;S.colKnown.B=true;S.colKnown.C=true;S.colKnown.A=true;toast(`情报到手！老板今日：${S.bossIntent.name}；同事们的盘算也都清楚了，去「今日线索」查看`);chat('C','老板今天在'+pick(['查打卡记录','催客户那边的锅','物色汇报的人'])+'，你可小心点。','c');}},
+      {label:'🗣️ 跟他吐苦水',sub:'情绪 +6，但 30% 概率你的糗事被传播（怀疑+5）',fn:()=>{chg({mood:6});if(Math.random()<0.3){chg({susp:5});chat('C','（对别人）跟你说，他昨天摸鱼被……哎呀我说漏嘴了','c');}else chat('C','理解理解，谁不是呢。','c');}},
+      {label:'🤐 客套两句就走',sub:'C关系 +1',fn:()=>{chg({rel:{C:1}});toast('你优雅地接了杯水离开。')}},
+    ]);
+}
+function doTalkA(){
+  const it=S.colIntent.A;
+  showEvent('🖨️ 老好人A（打印机旁）','A 抱着一摞纸，看起来快哭了："打印机又卡纸了……"',
+    [
+      {label:'💪 帮他修打印机（1AP）',sub:'耗1AP，A关系+3，情绪-2，KPI+0（低可见）',fn:()=>{if(!useAP(1))return;chg({rel:{A:3},mood:-2});chat('A','太谢谢了！你真是个好人……回头我帮你带早饭！','a');}},
+      {label:'🙅 假装没看见',sub:'A关系 -2',fn:()=>{chg({rel:{A:-2}});toast('你低头快步走过，心跳有点快。');}},
+      {label:'🙋 请他帮忙干活（耗1关系）',sub:'A关系-1，低可见任务进度+30%',fn:()=>{if(S.rel.A<1){toast('关系不够，A 不太想接……');return;}const t=S.tasks.find(t=>t.visN===1)||S.tasks[2];t.prog=clamp(t.prog+30,0,100);chg({rel:{A:-1}});toast(`A 答应了：「${t.name}」+30%（他觉得你人好，没计较）`);}},
+    ]);
+}
+// 休息区摸鱼
+function doRest(){
+  const risky=(S.bossIntent.id==='attend'||S.bossIntent.id==='watch');
+  showEvent('🎮 休息区','沙发、街机、冰箱。摸鱼圣地，也是危险区。'+(risky?'\n⚠️ 直觉告诉你：今天在这里摸鱼特别危险。':''),
+    [
+      {label:'🚽 顺路去个厕所',sub:'解除尿意（咖啡喝多了的代价）',fn:()=>{if(S.peeing){S.peeing=false;toast('一身轻松，专注力回归。');}else toast('你没这个需求，白跑一趟。');}},
+      {label:'🕹️ 玩一局街机（1AP）',sub:'情绪 +12'+(risky?'｜被抓概率高：怀疑+15（防御则+8）':'｜小概率怀疑+5'),fn:()=>{if(!useAP(1))return;Music.setState('slack');setTimeout(()=>{if(Music.getState()!=='alert')Music.setState('normal');},12000);let s=risky?(S.defended?8:15):5;if(Math.random()<0.5||risky)chg({mood:12,susp:s});else chg({mood:12});chat('sys',pick(['你打出了全屏最高分，同事投来敬佩的目光。','老板的脚步声？！虚惊一场。','这街机比我工龄都长。']),'sys');}},
+      {label:'🛋️ 躲沙发上刷手机',sub:'情绪 +6，怀疑 +3',fn:()=>{chg({mood:6,susp:3});Music.setState('slack');setTimeout(()=>{if(Music.getState()!=='alert')Music.setState('normal');},12000);toast('你瘫在沙发上刷了会儿短视频。');}},
+      {label:'🧊 冰箱拿冰可乐',sub:'精力 +2，情绪 +3',fn:()=>{chg({energy:2,mood:3});toast('"呲——"快乐水一口下去，活过来了。');}},
+    ]);
+}
+
+// ---------- 随机事件（时段切换时） ----------
+function maybeAfternoonEvent(){
+  const r=Math.random();
+  if(r<0.22){ // HR巡查
+    Music.setState('alert'); // 皮鞋声由远及近……
+    showEvent('🚨 突发：HR 巡视','前台消息："HR 往你们这边来了！"',
+      [{label:'🎧 戴耳机装忙（若已防御：完全免疫）',fn:()=>{if(S.defended){toast('防御姿态生效！HR 看到你专注的侧脸，满意地点头。');}else{chg({susp:8});toast('HR 记下了什么……怀疑 +8');}Music.restore();}},
+       {label:'📄 抓起文件盖住摸鱼窗口',sub:'怀疑 +3',fn:()=>{chg({susp:3});toast('有惊无险。');Music.restore();}},
+       {label:'😨 原地不动',sub:'怀疑 +10',fn:()=>{chg({susp:10});toast('HR 在你身后站了整整十秒。');Music.restore();}}]);
+  } else if(r<0.40){ // 老板巡查
+    Music.setState('alert');
+    showEvent('👔 突发：老板巡查','老板背着手，慢慢朝你这边走来。',
+      [{label:'切到满屏工作界面',sub:'信任+2，情绪-3',fn:()=>{chg({trust:2,mood:-3});Music.restore();}},
+       {label:'继续摸，赌他只是路过',sub:'50%：无事；50%：怀疑+12',fn:()=>{if(Math.random()<0.5){toast('他真的只是路过，去接水了。');}else{chg({susp:12});chat('boss','@你 下午三点，把进度发我。','boss');}Music.restore();}}]);
+  } else if(r<0.55){ // 客户改需求
+    const t=S.tasks.find(t=>t.type==='客户')||S.tasks[0];
+    showEvent('📞 突发：客户改需求','客户："我们想了想，还是第一版好，但是要加个新功能，明天要。"',
+      [{label:'💪 硬接（任务+30%进度，精力-3，背锅风险+10）',fn:()=>{t.prog=clamp(t.prog+30,0,100);chg({energy:-3,blame:10});toast(`「${t.name}」+30%`);}},
+       {label:'👉 拉同事一起扛（B关系-2，进度+20%）',fn:()=>{t.prog=clamp(t.prog+20,0,100);chg({rel:{B:-2}});chat('B','行，但你欠我的。','b');}},
+       {label:'😤 跟老板哭诉做不完',sub:'信任-2，但任务风险-15',fn:()=>{chg({trust:-2});t.risk=Math.max(0,t.risk-15);chat('boss','……行了行了，我去跟客户说延期。','boss');}}]);
+  } else if(r<0.68){ // 临时会议
+    showEvent('📅 突发：临时会议','"都到会议室，5分钟后过一下。"',
+      [{label:'认真参与提建议',sub:'耗1AP，信任+3，精力-2',fn:()=>{if(useAP(1))chg({trust:3,energy:-2});}},
+       {label:'边开会边摸鱼回消息',sub:'情绪+4，20%被抓怀疑+8',fn:()=>{chg({mood:4});if(Math.random()<0.2)chg({susp:8});}}]);
+  } else if(r<0.78){ // B来打探
+    if(S.colIntent.B==='backstab'){chat('B','@你 上周说好的风险点，你确认过了吧？（感觉他在留证据）','b');toast('卷王B在群里@你了，他在留拆台的证据……');}
+    else chat('B',pick(['听说老板今天心情不好，你少去触霉头。','你那个PPT要的话我这有模板。','老板刚在我工位站了一会儿……你自己想想。']),'b');
+  } else if(r<0.86){ // C八卦
+    chat('C',pick(['保重，今天空气里有股味儿。','听说HR今天来巡岗，懂的都懂。','老板中午跟HR吃饭了……你自己品。']),'c');
+  } else if(r<0.92){ // A求救
+    chat('A','那个……表能帮我看看吗，就一点点……','a');toast('老好人A向你求救。去打印机旁找他。');
+  } else { // 打印机卡纸
+    showEvent('🖨️ 打印机卡纸','你赶着打的汇报材料卡住了，页面皱成一团。',
+      [{label:'疯狂拍打修理',sub:'情绪-3，成功',fn:()=>{chg({mood:-3});toast('拍了两下，居然好了。玄学。');}},
+       {label:'喊A来帮忙',sub:'A关系+1',fn:()=>{chg({rel:{A:1}});toast('A 三秒修好，深藏功与名。');}}]);
+  }
+}
+
+// ---------- 周五周会 ----------
+function weeklyMeeting(){
+  Music.setState('alert'); // 周会答辩：滑稽谍战感，心跳轨
+  S.phase='周会';
+  const totalProg=S.tasks.reduce((s,t)=>s+t.prog,0)/S.tasks.length;
+  chat('boss','15:00 周会，都准备一下。','boss');
+  let round=0;
+  const bBackstab=S.colIntent.B==='backstab'||S.rel.B<=-3;
+  function roundStart(){
+    round++;
+    showEvent(`🎤 周会答辩 · 第 ${round}/3 次发言`,
+`老板扫视全场："这周，谁先说？"
+${bBackstab&&round===2?'⚠️ 卷王B突然开口："我先补充一点，有些风险我上周就提醒过本人了……"':''}
+本周任务平均完成度：${Math.round(totalProg)}%｜信任 ${S.trust}｜怀疑 ${S.susp}｜背锅值 ${S.blame}`,
+      [
+        {label:'📊 如实汇报',sub:'稳。信任+2+完成度修正，无风险',fn:()=>{const g=2+(totalProg>=60?3:0);chg({trust:g});after();}},
+        {label:'✨ 美化进度',sub:'信任+5，但B拆台时怀疑+15',fn:()=>{if(bBackstab&&Math.random()<0.6){chg({trust:5,susp:15});chat('boss','哦？B说的风险是怎么回事？','boss');}else chg({trust:5});after();}},
+        {label:'👉 甩锅给同事',sub:'成功(55%)背锅-10、信任+2；失败背锅+20、全员关系-2',fn:()=>{if(Math.random()<0.55){chg({blame:-10,trust:2,rel:{A:-2,B:-2,C:-2}});}else{chg({blame:20,rel:{A:-2,B:-2,C:-2}});chat('boss','甩锅甩到自己脸上，难看。','boss');}after();}},
+        {label:'🤫 沉默装死',sub:'怀疑-5，KPI和信任不涨',fn:()=>{chg({susp:-5});after();}},
+        {label:'🙇 主动背小锅',sub:'信任+6，背锅+10（苦肉计）',fn:()=>{chg({trust:6,blame:10});chat('boss','有点担当。这次的雷我来兜。','boss');after();}},
+      ]);
+  }
+  function after(){
+    if(round<3) roundStart();
+    else weekEnd();
+  }
+  roundStart();
+}
+function weekEnd(){
+  // 周结算与结局判定
+  const avgKpi=S.kpi;
+  let endingId=null;
+  if(S.susp>=75||S.blame>=80||S.trust<=-30) endingId='fired';
+  else if(S.mood>=70&&S.onTimeCount>=4&&S.susp<40) endingId='trueEnd';
+  else if(avgKpi>=60&&S.trust>=15&&S.susp<35) endingId='promo';
+  else if(avgKpi>=60&&S.mood<35) endingId='grinder';
+  else if(avgKpi<25&&S.susp<30) endingId='lying';
+  else if(S.money>=5000) endingId='escapeReady';
+  else endingId='survive';
+  Music.setState('normal');
+  const RULES={fired:'本局判定依据：怀疑≥75 或 背锅值≥80 或 信任≤-30',promo:'本局判定依据：KPI≥60 且 信任≥15 且 怀疑<35',grinder:'本局判定依据：KPI≥60 但 情绪<35',lying:'本局判定依据：KPI<25 且 怀疑<30（存在感控制大师）',trueEnd:'本局判定依据：情绪≥70 且 准点下班≥4次 且 怀疑<40',escapeReady:'本局判定依据：存款≥¥5000（每天工资 +¥600）',survive:'本局判定依据：没触发上面任何一条',breakdown:'本局判定依据：情绪跌破 30 触发崩溃'};
+  ending(endingId,RULES[endingId]||'');
+}
+const ENDINGS={
+  survive:{t:'🌱 结局：撑过来了',x:'周五下班时，夕阳把工位染成金色。你活过了第一周。老板没找你谈话，锅也没砸到你头上。\n下周……下周再说吧。打工人，先活下去。'},
+  fired:{t:'📉 结局：毕业了',x:'HR 笑容标准地递给你一个纸箱："公司决定和你共同成长——在别的地方。"\n你抱纸箱走出大楼，竟觉得有点轻。'},
+  promo:{t:'🏆 结局：晋升！',x:'月度邮件：恭喜你晋升一级。同事们的表情各异，卷王B的 Smile 有点僵。\n你摸了摸新工牌：更大的锅，正在路上。'},
+  grinder:{t:'🔥 结局：优秀员工（用命换钱）',x:'你拿了季度之星，奖金到账，但体检报告上多了三个箭头。\n凌晨两点，你盯着天花板想：这真是想要的吗？'},
+  lying:{t:'🛋️ 隐藏结局：躺平大师',x:'KPI 垫底，但怀疑也垫底——你精准地把"存在感"控制在了安全线。\n准点下班的身影，是这栋楼最自由的剪影。'},
+  trueEnd:{t:'🌅 真结局：准点下班',x:'连续一周准点下班，情绪从未跌破 70，还活到了周末。\n当最后一分钟打卡成功，你听到了自由的 BGM。\n工作只是生活的一部分——你做到了。'},
+  escapeReady:{t:'✈️ 结局：跑路基金已就位',x:'存款够了。你在周五下午提交了辞职信，老板挽留的话还没说完你已经走到电梯口。\n新 world，新 boss（没有 boss）。'},
+  breakdown:{t:'💥 结局：崩溃请假',x:'你请了病假，在床上躺了三天。恢复过来后你明白了一个道理：\n精力是资源，情绪也是。该摸的鱼，一定要摸。'},
+};
+function ending(id,reason){
+  const e=ENDINGS[id]||ENDINGS.survive;
+  $('e-title').textContent=e.t; $('e-text').textContent=e.x;
+  $('e-stats').innerHTML=`KPI ${S.kpi}｜信任 ${S.trust}｜怀疑 ${S.susp}｜背锅值 ${S.blame}｜情绪 ${S.mood}｜存款 ¥${S.money}｜准点下班 ${S.onTimeCount} 次`;
+  $('e-extra').textContent=(reason?reason+'\n':'')+(id==='trueEnd'?'🎉 隐藏成就解锁：准点下班大师':'（原型共 8 种结局，试试不同的活法）');
+  clearSave(); // 结局后清档，"再上一次班"从头开始
+  $('ending').style.display='flex';
+}
+
+// ---------- 今日线索 ----------
+$('cluebtn').onclick=()=>{
+  if(S.gameOver)return;
+  const b=S.bossKnown?`✅ 老板今日意图：${S.bossIntent.name}（已通过打听确认）`:`❓ 老板意图：${S.bossIntent.clue}\n　${S.bossIntent.hint}\n　（找八卦王C打听可确认）`;
+  const cl=(w)=>S.colKnown[w]?`　✅ ${w}今日意图：${COL_INTENTS[w][S.colIntent[w]].name}（已确认）`:`　❓ ${w}：${COL_INTENTS[w][S.colIntent[w]].clue}`;
+  const c='同事线索：\n'+cl('B')+'\n'+cl('A')+'\n'+cl('C');
+  showEvent('📋 今日线索',b+'\n\n'+c+'\n\n（打听过的情报会一直保持 ✅，直到明天刷新）',
+    [{label:'收下，继续搬砖',fn:()=>{}}]);
+};
+// 📜 数值流水：复盘每笔涨跌，解决"不知道为什么扣分"
+function showLog(){
+  if(!S.log.length){showEvent('📜 数值流水','还没有记录。每次选择产生的数值变化都会记在这里，方便你复盘"到底哪里背的锅"。',[{label:'知道了',fn:()=>{}}]);return;}
+  const lines=S.log.slice(-40).map(l=>`${DAYS[l.d]}·${l.p}：${l.t}`).join('\n');
+  showEvent('📜 数值流水（最近 40 条）',lines+'\n\n（完整记录保留到本周结束）',[{label:'知道了',fn:()=>{}}]);
+}
+
+// ---------- 启动 ----------
+newGame();
+Music.bindMusic($('musicbtn'));
+Music.bindSfx($('sfxbtn'));
+$('chatToggle').onclick=()=>{S.chatOpen=!S.chatOpen;anchorChat();};
+$('logbtn').onclick=showLog;
+$('helpbtn').onclick=()=>{tutStep=0;showTut();};
+chat('sys','欢迎来到「工位求生」。你要在 5 个工作日里活下来，并在周五周会上全身而退。','sys');
+chat('boss','各位，本周冲刺，大家辛苦了。（是画饼，还是警报？）','boss');
+chat('C','新来的？多喝水，少背锅，别惹B。','c');
+const saved=loadSave();
+const meaningful=saved&&(saved.day>0||saved.kpi>0||saved.onTimeCount>0||(saved.log&&saved.log.length>0)); // 有实际进度才算"上次"
+if(saved&&meaningful&&!saved.gameOver){
+  newGame(); S=Object.assign(S,saved); // 合并存档，兼容旧档新增字段
+  renderScene(); renderHUD();
+  showEvent('💾 发现上次的进度',`你上次玩到 ${DAYS[S.day]} ${S.phase}。要继续吗？`,
+    [{label:'▶️ 继续上次',fn:resumeFromSave},
+     {label:'🆕 重新开始',fn:()=>{clearSave();newGame();renderScene();renderHUD();chat('sys','新的一周，新的牛马。','sys');startDay();}}]);
+}else{
+  startDay();
+}
+function resumeFromSave(){
+  renderScene(); renderHUD();
+  toast('进度已恢复，继续打工！');
+  if(S.phase==='午休') lunchBreak();
+  else if(S.phase==='傍晚') eveningChoice();
+  else if(S.phase==='结算') dayEnd();
+  else if(S.phase==='周会') weeklyMeeting();
+  else toast(`现在是${DAYS[S.day]}${S.phase}，剩 ${S.ap} 行动点，自由行动吧。`);
+}
+</script>
+</body>
+</html>
