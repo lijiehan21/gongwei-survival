@@ -1,6 +1,6 @@
 给谁：想用浏览器玩一局轻松职场文字/点击小游戏的人，不需要安装任何环境。
 怎么开始：打开 `index.html`（或按下面「怎么跑」起本地服务），点「开始打工」，跟着三步入职指南走完周一上午。
-卡住找谁：在本仓库 [Issues](../../issues) 发一条，写清在哪一步、出了什么事、怎么复现。
+卡住找谁：在本仓库 [Issues](https://github.com/lijiehan21/gongwei-survival/issues) 发一条，写清在哪一步、出了什么事、怎么复现。
 
 # 工位求生：今日不宜上班
 
@@ -42,7 +42,7 @@ python -m http.server 8080
 
 - 玩法、数值、文案、热点位置、对话与事件：都在 `index.html` 末尾的内联 `<script>` 中（如 `newGame()`、`startDay()`、`HOTSPOTS`、`BOSS_INTENTS`、`TUT`）。
 - 场景图：替换 `assets/` 下两张 jpg；若改文件名，需同步改 `index.html` 中的 `<img id="sceneimg">` 与 `renderScene()`。
-- 提交改动前先在 [Issues](../../issues) 写清「在哪、出了什么事、怎么复现」，再开 PR；不要提交个人真实信息或密钥。
+- 提交改动前先在 [Issues](https://github.com/lijiehan21/gongwei-survival/issues) 写清「在哪、出了什么事、怎么复现」，再开 PR；不要提交个人真实信息或密钥。
 
 ## 已知问题
 
